@@ -1,7 +1,7 @@
 name: hackathon-db
 
 services:
-  postgres:
+  hackathon-db:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
@@ -24,7 +24,7 @@ services:
     image: ghcr.io/drizzle-team/gateway:latest
     restart: unless-stopped
     depends_on:
-      postgres:
+      hackathon-db:
         condition: service_healthy
     environment:
       PORT: "4983"
