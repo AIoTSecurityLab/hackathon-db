@@ -1,0 +1,59 @@
+name: hackathon-db
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+    volumes:
+      # Postgres 18+ images expect the mount here, not at /var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Drizzle Gateway: the self-hosted version of Drizzle Studio
+  drizzle-studio:
+    image: ghcr.io/drizzle-team/gateway:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "4983"
+      STORE_PATH: /app
+      # Login password. This is the only thing protecting the public URL.
+      MASTERPASS: ${DRIZZLE_MASTERPASS:?set in .env}
+    volumes:
+      - drizzle-data:/app
+    networks:
+      - internal
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.drizzle-studio-https.rule=Host(`drizzle-studio.aicyberhackathon.com`)"
+      - "traefik.http.routers.drizzle-studio-https.entrypoints=websecure"
+      - "traefik.http.routers.drizzle-studio-https.tls=true"
+      - "traefik.http.routers.drizzle-studio-https.tls.certresolver=cloudflare"
+      - "traefik.http.routers.drizzle-studio-https.service=drizzle-studio-svc"
+      - "traefik.http.services.drizzle-studio-svc.loadBalancer.server.port=4983"
+      - "traefik.http.routers.drizzle-studio-http.rule=Host(`drizzle-studio.aicyberhackathon.com`)"
+      - "traefik.http.routers.drizzle-studio-http.entrypoints=web"
+      - "traefik.http.routers.drizzle-studio-http.middlewares=http-to-https@file"
+
+volumes:
+  postgres-data:
+  drizzle-data:
+
+networks:
+  internal:
+  proxy:
+    external: true
