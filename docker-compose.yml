@@ -13,6 +13,7 @@ services:
       - postgres-data:/var/lib/postgresql
     networks:
       - internal
+      - hackathon
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -55,5 +56,7 @@ volumes:
 
 networks:
   internal:
+  hackathon:
+    external: true
   proxy:
     external: true
